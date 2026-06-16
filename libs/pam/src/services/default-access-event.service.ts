@@ -1,7 +1,8 @@
-import { filter, map, Observable, share } from "rxjs";
+import { filter, map, Observable, share, tap } from "rxjs";
 
 import { NotificationType } from "@bitwarden/common/enums/notification-type.enum";
 import { NotificationResponse } from "@bitwarden/common/models/response/notification.response";
+import { LogService } from "@bitwarden/common/platform/abstractions/log.service";
 import { UserId } from "@bitwarden/common/types/guid";
 
 import { AccessEventService } from "../abstractions/access-event.service";
@@ -25,9 +26,18 @@ import { AccessEventService } from "../abstractions/access-event.service";
 export class DefaultAccessEventService implements AccessEventService {
   private readonly changed$: Observable<void>;
 
-  constructor(notifications$: Observable<readonly [NotificationResponse, UserId]>) {
+  constructor(
+    notifications$: Observable<readonly [NotificationResponse, UserId]>,
+    private readonly logService: LogService,
+  ) {
     this.changed$ = notifications$.pipe(
       filter(([notification]) => notification?.type === NotificationType.RefreshAccessRequest),
+      // Logged before `share()` so it runs once per push, not once per consumer.
+      tap(() =>
+        this.logService.info(
+          "[PAM] RefreshAccessRequest push received; re-fetching access requests and leases",
+        ),
+      ),
       map((): void => undefined),
       // Single upstream subscription shared across all consumers. `share()` (no
       // replay) matches the fire-and-forget semantics of the push channel.

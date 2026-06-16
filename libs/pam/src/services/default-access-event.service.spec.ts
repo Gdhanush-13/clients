@@ -1,8 +1,9 @@
-import { mock } from "jest-mock-extended";
+import { mock, MockProxy } from "jest-mock-extended";
 import { Observable, Subject } from "rxjs";
 
 import { NotificationType } from "@bitwarden/common/enums/notification-type.enum";
 import { NotificationResponse } from "@bitwarden/common/models/response/notification.response";
+import { LogService } from "@bitwarden/common/platform/abstractions/log.service";
 import { UserId } from "@bitwarden/common/types/guid";
 
 import { DefaultAccessEventService } from "./default-access-event.service";
@@ -20,20 +21,23 @@ const USER: UserId = "user-1" as UserId;
 
 describe("DefaultAccessEventService", () => {
   let upstream$: Subject<Tuple>;
+  let logService: MockProxy<LogService>;
   let service: DefaultAccessEventService;
 
   beforeEach(() => {
     upstream$ = new Subject<Tuple>();
-    service = new DefaultAccessEventService(upstream$.asObservable());
+    logService = mock<LogService>();
+    service = new DefaultAccessEventService(upstream$.asObservable(), logService);
   });
 
-  it("emits a tick for a RefreshAccessRequest push", () => {
+  it("emits a tick for a RefreshAccessRequest push and logs receipt", () => {
     let ticks = 0;
     service.accessChanged$().subscribe(() => ticks++);
 
     upstream$.next([push(NotificationType.RefreshAccessRequest), USER]);
 
     expect(ticks).toBe(1);
+    expect(logService.info).toHaveBeenCalledTimes(1);
   });
 
   it("ignores the approver-inbox push (that signal is consumed elsewhere)", () => {
@@ -74,7 +78,7 @@ describe("DefaultAccessEventService", () => {
       const sub = upstream$.subscribe(subscriber);
       return () => sub.unsubscribe();
     });
-    const shared = new DefaultAccessEventService(counted$);
+    const shared = new DefaultAccessEventService(counted$, logService);
 
     shared.accessChanged$().subscribe();
     shared.accessChanged$().subscribe();

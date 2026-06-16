@@ -1,4 +1,5 @@
 import { ApiService } from "@bitwarden/common/abstractions/api.service";
+import { LogService } from "@bitwarden/common/platform/abstractions/log.service";
 import { ServerNotificationsService } from "@bitwarden/common/platform/server-notifications";
 import {
   CipherLeaseBannerComponent,
@@ -43,12 +44,13 @@ export function providePam(): SafeProvider[] {
       provide: AccessEventService,
       useFactory: (
         notificationsService: ServerNotificationsService,
+        logService: LogService,
         mock: MockAccessEventService,
       ) =>
         PamMockConfig.isEnabled()
           ? mock
-          : new DefaultAccessEventService(notificationsService.notifications$),
-      deps: [ServerNotificationsService, MockAccessEventService],
+          : new DefaultAccessEventService(notificationsService.notifications$, logService),
+      deps: [ServerNotificationsService, LogService, MockAccessEventService],
     }),
     safeProvider({
       provide: CIPHER_OPEN_GATE,
